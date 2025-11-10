@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -22,13 +23,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             LAB_WEEK_09Theme {
-                // Surface container using the background color from the theme
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val list = listOf("Tanu", "Tina", "Tono")
-                    Home(list)
+                    Home()
                 }
             }
         }
@@ -36,12 +35,53 @@ class MainActivity : ComponentActivity() {
 }
 
 // -----------------------------------------------------------
-// Composable Functions
+// Data Model
 // -----------------------------------------------------------
+data class Student(
+    var name: String
+)
 
+// -----------------------------------------------------------
+// Parent Composable — controls state
+// -----------------------------------------------------------
 @Composable
-fun Home(
-    items: List<String>
+fun Home() {
+    // Remember and manage state between recompositions
+    val listData = remember {
+        mutableStateListOf(
+            Student("Tanu"),
+            Student("Tina"),
+            Student("Tono")
+        )
+    }
+
+    var inputField = remember { mutableStateOf(Student("")) }
+
+    // Pass the state + event handlers to child composable
+    HomeContent(
+        listData = listData,
+        inputField = inputField.value,
+        onInputValueChange = { input ->
+            inputField.value = inputField.value.copy(name = input)
+        },
+        onButtonClick = {
+            if (inputField.value.name.isNotBlank()) {
+                listData.add(inputField.value)
+                inputField.value = Student("")
+            }
+        }
+    )
+}
+
+// -----------------------------------------------------------
+// Child Composable — displays UI and interacts with user
+// -----------------------------------------------------------
+@Composable
+fun HomeContent(
+    listData: SnapshotStateList<Student>,
+    inputField: Student,
+    onInputValueChange: (String) -> Unit,
+    onButtonClick: () -> Unit
 ) {
     LazyColumn {
         item {
@@ -51,44 +91,43 @@ fun Home(
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = stringResource(id = R.string.enter_item)
-                )
+                Text(text = stringResource(id = R.string.enter_item))
 
-                // TextField (input placeholder, not yet functional)
                 TextField(
-                    value = "",
-                    onValueChange = { },
+                    value = inputField.name,
+                    onValueChange = { onInputValueChange(it) },
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number
+                        keyboardType = KeyboardType.Text
                     )
                 )
 
-                // Button
-                Button(onClick = { }) {
+                Button(onClick = { onButtonClick() }) {
                     Text(text = stringResource(id = R.string.button_click))
                 }
             }
         }
 
-        // List items
-        items(items) { item ->
+        // Display items in list
+        items(listData) { item ->
             Column(
                 modifier = Modifier
                     .padding(vertical = 4.dp)
-                    .fillMaxSize(),
+                    .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(text = item)
+                Text(text = item.name)
             }
         }
     }
 }
 
+// -----------------------------------------------------------
+// Preview (for design only)
+// -----------------------------------------------------------
 @Preview(showBackground = true)
 @Composable
 fun PreviewHome() {
     LAB_WEEK_09Theme {
-        Home(listOf("Tanu", "Tina", "Tono"))
+        Home()
     }
 }
