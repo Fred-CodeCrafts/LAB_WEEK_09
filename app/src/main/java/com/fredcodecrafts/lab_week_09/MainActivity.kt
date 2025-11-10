@@ -10,82 +10,146 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.navigation.NavType
 import com.fredcodecrafts.lab_week_09.ui.theme.Lab_Week_09Theme
-import com.fredcodecrafts.lab_week_09.ui.theme.OnBackgroundTitleText
-import com.fredcodecrafts.lab_week_09.ui.theme.OnBackgroundItemText
-import com.fredcodecrafts.lab_week_09.ui.theme.PrimaryTextButton
 
-data class Item(val name: String)
+// Simple data class
+data class Student(val name: String = "")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             Lab_Week_09Theme {
-                var inputField by remember { mutableStateOf(Item("")) }
-                var listData by remember { mutableStateOf(listOf<Item>()) }
-
-                val onInputValueChange: (String) -> Unit = {
-                    inputField = inputField.copy(name = it)
-                }
-
-                val onButtonClick: () -> Unit = {
-                    if (inputField.name.isNotBlank()) {
-                        listData = listData + Item(inputField.name)
-                        inputField = Item("")
-                    }
-                }
-
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    LazyColumn {
-                        item {
-                            Column(
-                                modifier = Modifier
-                                    .padding(16.dp)
-                                    .fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                OnBackgroundTitleText(
-                                    text = stringResource(id = R.string.enter_item)
-                                )
+                    val navController = rememberNavController()
+                    App(navController = navController)
+                }
+            }
+        }
+    }
+}
 
-                                TextField(
-                                    value = inputField.name,
-                                    onValueChange = { onInputValueChange(it) },
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Text
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+// 🔹 Root Composable with Navigation
+@Composable
+fun App(navController: NavHostController) {
+    NavHost(navController = navController, startDestination = "home") {
+        composable("home") {
+            Home { listData ->
+                navController.navigate("resultContent/?listData=$listData")
+            }
+        }
+        composable(
+            route = "resultContent/?listData={listData}",
+            arguments = listOf(navArgument("listData") { type = NavType.StringType })
+        ) {
+            ResultContent(it.arguments?.getString("listData").orEmpty())
+        }
+    }
+}
 
-                                PrimaryTextButton(
-                                    text = stringResource(id = R.string.button_click)
-                                ) {
-                                    onButtonClick()
-                                }
-                            }
-                        }
+// 🔹 Home Composable
+@Composable
+fun Home(
+    navigateFromHomeToResult: (String) -> Unit
+) {
+    var inputField by remember { mutableStateOf(Student()) }
+    val listData = remember { mutableStateListOf<Student>() }
 
-                        items(listData) { item ->
-                            Column(
-                                modifier = Modifier
-                                    .padding(vertical = 4.dp)
-                                    .fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                OnBackgroundItemText(text = item.name)
-                            }
-                        }
+    HomeContent(
+        listData = listData,
+        inputField = inputField,
+        onInputValueChange = { input ->
+            inputField = inputField.copy(name = input)
+        },
+        onButtonClick = {
+            listData.add(inputField)
+            inputField = Student()
+        },
+        navigateFromHomeToResult = {
+            navigateFromHomeToResult(listData.toList().toString())
+        }
+    )
+}
+
+// 🔹 HomeContent (UI layout)
+@Composable
+fun HomeContent(
+    listData: SnapshotStateList<Student>,
+    inputField: Student,
+    onInputValueChange: (String) -> Unit,
+    onButtonClick: () -> Unit,
+    navigateFromHomeToResult: () -> Unit
+) {
+    LazyColumn {
+        item {
+            Column(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(text = "Enter Student Name")
+                TextField(
+                    value = inputField.name,
+                    onValueChange = { onInputValueChange(it) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                )
+                Row {
+                    Button(onClick = { onButtonClick() }) {
+                        Text("Add")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = { navigateFromHomeToResult() }) {
+                        Text("Finish")
                     }
                 }
             }
         }
+
+        items(listData) { item ->
+            Column(
+                modifier = Modifier
+                    .padding(vertical = 4.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(text = item.name)
+            }
+        }
+    }
+}
+
+// 🔹 ResultContent screen
+@Composable
+fun ResultContent(listData: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = "Result:\n$listData")
+    }
+}
+
+// 🔹 Preview
+@Preview(showBackground = true)
+@Composable
+fun PreviewHome() {
+    Lab_Week_09Theme {
+        Home { }
     }
 }
